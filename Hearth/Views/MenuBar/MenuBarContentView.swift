@@ -53,8 +53,14 @@ struct MenuBarContentView: View {
         }
         .frame(width: 320)
         .padding(.vertical, 8)
-        // The popover's content is rebuilt each time it opens, so this runs on every open.
-        .onAppear { Task { await environment.store.refreshPullRequests() } }
+        // The popover's content is rebuilt each time it opens, so this runs on every open. Reloading
+        // projects also forgets any whose folder was deleted since.
+        .onAppear {
+            Task {
+                await environment.store.reloadProjects()
+                await environment.store.refreshPullRequests()
+            }
+        }
     }
 
     @ViewBuilder

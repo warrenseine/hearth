@@ -17,6 +17,8 @@ struct HearthApp: App {
                 .task { environment.start() }
                 .onChange(of: scenePhase) { _, phase in
                     environment.store.setVisible(phase == .active)
+                    // Forget projects whose folder was deleted while Hearth was in the background.
+                    if phase == .active { Task { await environment.store.reloadProjects() } }
                 }
         }
         // Not .contentSize: a ScrollView full of rows reports its full content height as
