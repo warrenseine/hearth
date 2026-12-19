@@ -102,4 +102,20 @@ struct ProjectRegistryTests {
         #expect(HearthStore.adoption(for: bare)?.configFiles == nil)
         #expect(HearthStore.relativePath(of: "/work/app", to: "/work/app") == ".")
     }
+
+    @Test("a server whose socket file was deleted is stopped by pid")
+    func orphanedServer() throws {
+        let socket = try #require(ServerInvocation.parse(
+            pid: 4242,
+            argv: ["process-compose", "-U", "-u", "/gone/.stack/pc.sock", "up"],
+            environment: [:],
+            workingDirectory: "/gone",
+            temporaryDirectory: "/tmp"
+        ))
+        #expect(HearthStore.orphanedPID(of: socket, fileExists: { _ in false }) == 4242)
+        #expect(HearthStore.orphanedPID(of: socket, fileExists: { _ in true }) == nil)
+
+        let tcp = try #require(ServerInvocation.parse(pid: 4242, argv: ["process-compose", "up"], environment: [:], workingDirectory: "/gone", temporaryDirectory: "/tmp"))
+        #expect(HearthStore.orphanedPID(of: tcp, fileExists: { _ in false }) == nil)
+    }
 }

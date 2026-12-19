@@ -248,7 +248,14 @@ public final class HearthStore {
             await adopt(connection)
         }
         do {
-            try await connection.shutDown()
+            if let pid = connection.invocation.flatMap({ Self.orphanedPID(of: $0) }) {
+                // Its socket file was deleted (typically with its folder), so the API can never
+                // answer: signal the server directly. SIGTERM is process-compose's own graceful
+                // shutdown, the same as Ctrl-C in its terminal.
+                guard kill(pid, SIGTERM) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EPERM) }
+            } else {
+                try await connection.shutDown()
+            }
             lastError = nil
         } catch {
             lastError = "Couldn't stop \(entry.title): \(error)"
@@ -259,6 +266,16 @@ public final class HearthStore {
             await rescan()
             if connections[connection.endpoint] == nil { break }
         }
+    }
+
+    /// The pid of a server listening on a unix socket whose file no longer exists. The process
+    /// still holds the listening socket, but nothing can connect to it by path any more.
+    nonisolated static func orphanedPID(
+        of invocation: ServerInvocation,
+        fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+    ) -> Int32? {
+        guard case .unix(let path) = invocation.endpoint, invocation.pid > 0, !fileExists(path) else { return nil }
+        return invocation.pid
     }
 
     /// Registers a discovered server's folder and config/env files as a project. Best effort: a
